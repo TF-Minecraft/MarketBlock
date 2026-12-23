@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
+import java.util.List;
 
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -14,9 +15,12 @@ import org.bukkit.event.player.PlayerQuitEvent.QuitReason;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import net.tfminecraft.marketblock.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import net.kyori.adventure.text.Component;
 import net.tfminecraft.marketblock.manager.FakePlayer;
 
+@ExtendWith(Said.class)
 @SuppressWarnings("deprecation")
 class ChatListenerTest {
     private final ChatListener listener = new ChatListener();
@@ -35,7 +39,7 @@ class ChatListenerTest {
 
         assertTrue(event.isCancelled());
         assertNull(ConversationManager.getConversation(tester.player));
-        assertEquals("§eTrade creation cancelled.", tester.lastMessage());
+        assertEquals("Trade creation cancelled.", Said.last(tester.player));
     }
 
     @Test
@@ -59,7 +63,7 @@ class ChatListenerTest {
         chat("Infinity");
 
         assertEquals(4, convo.getStep());
-        assertEquals("§cInvalid number. Enter a resting price above 0.", tester.lastMessage());
+        assertEquals("Invalid number. Enter a resting price above 0.", Said.last(tester.player));
     }
 
     @Test
@@ -83,7 +87,7 @@ class ChatListenerTest {
         listener.answerIfCurrent(event, tester.player, old);
 
         assertFalse(event.isCancelled());
-        assertTrue(tester.messages.isEmpty());
+        assertEquals(List.of(), Said.to(tester.player));
     }
 
     @Test

@@ -1,0 +1,193 @@
+# Every text MarketBlock shows to players and staff. Keys and placeholders in {braces} must stay.
+# A text set to "" is not shown, except the ones marked "always shown", which fall back to this file.
+# Names and colours of the categories come from categories.yml, item names from the items themselves.
+
+# Selling. The market menu is open at that moment and covers the text above the hotbar, so all of these are in chat.
+sale:
+  gone:
+    type: error
+    sound: none
+    text: "The market no longer buys this."
+  not-enough:
+    type: error
+    sound: none
+    text: "You don't have enough items for this trade."
+  no-character:
+    type: error
+    sound: none
+    text: "Choose a character before you sell."
+  not-taken:
+    type: error
+    sound: none
+    text: "The market could not take the items for this trade."
+  # Always shown.
+  not-paid:
+    type: error
+    sound: none
+    text: "The market could not pay you, so it kept nothing."
+  # Always shown. Until staff have checked it, every sale of this player ends here.
+  review:
+    type: error
+    sound: none
+    text: "This sale needs staff review before you sell again."
+
+# The receipt, one line below the other. "base" and "step" only appear when some of the goods were not fresh,
+# "tax" only when tax was taken.
+receipt:
+  sold:
+    type: reward
+    text: "Sold <val>{amount}</val> for <accent>{price}d"
+  base:
+    type: list
+    text: "<bullet>Base: <accent>{price}d"
+  # {step} is the freshness, such as Stale.
+  step:
+    type: list
+    text: "<bullet>{step} <val>x{count}</val>: <val>{percent}%"
+  tax:
+    type: list
+    text: "<bullet>Tax: <accent>{tax}d"
+
+# The market menu. Titles use the darker colours for light backgrounds. {category} has the colour from categories.yml.
+# The Back button and the words "Click to" are shared by every plugin; "click" is the word that follows them.
+category:
+  title: "<accent>Market Categories"
+  name: "Category: {category}"
+  lore: "<val>{count}</val> Trades"
+  click: "view"
+
+trade:
+  title: "<accent>{category} Trades"
+  # {item} has the colour of its category.
+  name: "{item} <val>x{amount}"
+  # The colours of {demand} show how high it is, from red to green. They are set by the plugin.
+  lore: |-
+    Demand: {demand}
+    Price: <accent>{price}d
+  # Only on food: how much of the price each freshness pays.
+  freshness: "Fresh <val>{fresh}%</val> <sep>·</sep> Stale <val>{stale}%</val> <sep>·</sep> Rotten <val>{rotten}%"
+  click: "trade"
+
+# Staff only: /marketblock.
+command:
+  usage:
+    type: usage
+    text: "Usage: <accent>/marketblock <add|delete|reset|resetall|reload>"
+  hold-item:
+    type: error
+    sound: none
+    text: "You must hold an item in your hand to add a trade."
+  delete-id-needed:
+    type: error
+    sound: none
+    text: "Please specify the trade ID to delete."
+  reset-id-needed:
+    type: error
+    sound: none
+    text: "Please specify the trade ID to reset."
+  unknown-id:
+    type: error
+    sound: none
+    text: "No trade found with ID: <val>{id}"
+  deleted:
+    type: staff
+    text: "Trade with ID <val>{id}</val> has been deleted."
+  reset-done:
+    type: staff
+    text: "Trade with ID <val>{id}</val> has been reset."
+  reset-all:
+    type: staff
+    text: "Reset <val>{count}</val> trades."
+  reload-started:
+    type: staff
+    text: "Reloading..."
+  reload-done:
+    type: staff
+    text: "Reloaded!"
+  # Mistakes in the server's messages.yml, one line each.
+  problems:
+    type: staff
+    text: "<warning>messages.yml has <val>{count}</val> problem(s):"
+  problem:
+    type: staff
+    text: "<muted>{problem}"
+
+# Staff only: the questions of /marketblock add, answered in chat. "cancel" is the word the plugin looks for.
+create:
+  ask-id:
+    type: prompt
+    text: "Enter the trade ID in chat, or type <accent>cancel</accent> to stop:"
+  ask-demand-limit:
+    type: prompt
+    text: "Enter the demand limit, or type <accent>cancel</accent> to stop:"
+  ask-group:
+    type: prompt
+    text: "Enter the group, or type <accent>cancel</accent> to stop:"
+  ask-price-change:
+    type: prompt
+    text: "Enter the price change, or type <accent>cancel</accent> to stop:"
+  ask-resting-price:
+    type: prompt
+    text: "Enter the resting price, or type <accent>cancel</accent> to stop:"
+  ask-category:
+    type: prompt
+    text: "Enter the category, or type <accent>cancel</accent> to stop:"
+  set-id:
+    type: staff
+    text: "ID set to: <val>{value}"
+  set-demand-limit:
+    type: staff
+    text: "Demand limit set to: <val>{value}"
+  set-group:
+    type: staff
+    text: "Group set to: <val>{value}"
+  set-price-change:
+    type: staff
+    text: "Price change set to: <val>{value}"
+  set-resting-price:
+    type: staff
+    text: "Resting price set to: <val>{value}"
+  set-category:
+    type: staff
+    text: "Category set to: <val>{value}"
+  bad-id:
+    type: error
+    sound: none
+    text: "Invalid ID. Use a nonempty ID without dots or spaces."
+  id-taken:
+    type: error
+    sound: none
+    text: "That ID is already taken."
+  bad-demand-limit:
+    type: error
+    sound: none
+    text: "Invalid number. Enter a demand limit of at least 1."
+  bad-group:
+    type: error
+    sound: none
+    text: "Invalid number. Please enter a valid group."
+  bad-price-change:
+    type: error
+    sound: none
+    text: "Invalid number. Enter a price change of 0 or more."
+  bad-resting-price:
+    type: error
+    sound: none
+    text: "Invalid number. Enter a resting price above 0."
+  bad-item:
+    type: error
+    sound: none
+    text: "Could not parse the item you are holding."
+  default-category:
+    type: warning
+    text: "No such category, so the default one was used."
+  no-permission:
+    type: error
+    sound: none
+    text: "You do not have permission to create a trade."
+  cancelled:
+    type: staff
+    text: "Trade creation cancelled."
+  done:
+    type: staff
+    text: "Trade successfully created!"

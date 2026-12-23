@@ -9,11 +9,13 @@ import org.bukkit.event.player.PlayerQuitEvent;
 
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.marketblock.MarketBlock;
+import net.tfminecraft.marketblock.Texts;
 import net.tfminecraft.marketblock.loader.CategoryLoader;
 import net.tfminecraft.marketblock.loader.TradeLoader;
 import net.tfminecraft.marketblock.manager.CommandManager;
 import net.tfminecraft.marketblock.trade.Category;
 import net.tfminecraft.marketblock.trade.Trade;
+import net.tfminecraft.tlibs.feedback.Arg;
 
 public class ChatListener implements Listener {
 
@@ -46,7 +48,7 @@ public class ChatListener implements Listener {
             event.setCancelled(true);
             if (TradeInput.isCancel(message)) {
                 if (ConversationManager.finishConversation(player, convo)) {
-                    player.sendMessage("§eTrade creation cancelled.");
+                    Texts.send(player, "create.cancelled");
                 }
                 return;
             }
@@ -60,61 +62,61 @@ public class ChatListener implements Listener {
                 // IDs are one YAML path segment and one /marketblock command argument.
                 String id = message.strip();
                 if (id.isEmpty() || id.contains(".") || id.chars().anyMatch(Character::isWhitespace)) {
-                    player.sendMessage("§cInvalid ID. Use a nonempty ID without dots or spaces.");
+                    Texts.send(player, "create.bad-id");
                     return;
                 }
                 if (TradeLoader.getTradeById(id) != null) {
-                    player.sendMessage("§cThat id is already taken");
+                    Texts.send(player, "create.id-taken");
                     return;
                 }
                 convo.setId(id);
-                player.sendMessage("§aID set to: " + id);
+                Texts.send(player, "create.set-id", Arg.text("value", id));
                 convo.nextStep();
-                player.sendMessage("§aEnter the demand limit:");
+                Texts.send(player, "create.ask-demand-limit");
             }
             case 1 -> {
                 Double demandLimit = TradeInput.demandLimit(message);
                 if (demandLimit == null) {
-                    player.sendMessage("§cInvalid number. Enter a demand limit of at least 1.");
+                    Texts.send(player, "create.bad-demand-limit");
                     return;
                 }
                 convo.setDemandLimit(demandLimit);
-                player.sendMessage("§aDemand limit set to: " + demandLimit);
+                Texts.send(player, "create.set-demand-limit", Arg.text("value", demandLimit));
                 convo.nextStep();
-                player.sendMessage("§aEnter the group:");
+                Texts.send(player, "create.ask-group");
             }
             case 2 -> {
                 try {
                     int group = Integer.parseInt(message);
                     convo.setGroup(group);
-                    player.sendMessage("§aGroup set to: " + group);
+                    Texts.send(player, "create.set-group", Arg.text("value", group));
                     convo.nextStep();
-                    player.sendMessage("§aEnter the price change:");
+                    Texts.send(player, "create.ask-price-change");
                 } catch (NumberFormatException e) {
-                    player.sendMessage("§cInvalid number. Please enter a valid group.");
+                    Texts.send(player, "create.bad-group");
                 }
             }
             case 3 -> {
                 Double priceChange = TradeInput.priceChange(message);
                 if (priceChange == null) {
-                    player.sendMessage("§cInvalid number. Enter a price change of 0 or more.");
+                    Texts.send(player, "create.bad-price-change");
                     return;
                 }
                 convo.setPriceChange(priceChange);
-                player.sendMessage("§aPrice change set to: " + priceChange);
+                Texts.send(player, "create.set-price-change", Arg.text("value", priceChange));
                 convo.nextStep();
-                player.sendMessage("§aEnter the resting price:");
+                Texts.send(player, "create.ask-resting-price");
             }
             case 4 -> {
                 Double restingPrice = TradeInput.restingPrice(message);
                 if (restingPrice == null) {
-                    player.sendMessage("§cInvalid number. Enter a resting price above 0.");
+                    Texts.send(player, "create.bad-resting-price");
                     return;
                 }
                 convo.setRestingPrice(restingPrice);
-                player.sendMessage("§aResting price set to: " + restingPrice);
+                Texts.send(player, "create.set-resting-price", Arg.text("value", restingPrice));
                 convo.nextStep();
-                player.sendMessage("§aEnter the category:");
+                Texts.send(player, "create.ask-category");
             }
             case 5 -> {
                 // Done! Claim the conversation first, so a quit that got there first stops the save.
@@ -122,7 +124,7 @@ public class ChatListener implements Listener {
                 // Chat arrives on an async thread; trades and trades.yml belong to the main thread.
                 Bukkit.getScheduler().runTask(MarketBlock.plugin, () -> {
                     if (!saveTrade(player, convo, message)) return;
-                    player.sendMessage("§aTrade successfully created!");
+                    Texts.send(player, "create.done");
                 });
             }
         }
@@ -136,16 +138,16 @@ public class ChatListener implements Listener {
     private boolean saveTrade(Player p, MarketblockConversation convo, String categoryId) {
         // The final answer and this queued task may straddle a permission change.
         if (!p.hasPermission(CommandManager.ADMIN_PERMISSION)) {
-            p.sendMessage("§cYou do not have permission to create a trade.");
+            Texts.send(p, "create.no-permission");
             return false;
         }
         String path = TLibs.getItemAPI().getChecker().getAsStringPath(convo.getItem());
         if(path == null) {
-            p.sendMessage("§cCould not parse the item you are holding");
+            Texts.send(p, "create.bad-item");
             return false;
         }
         if(TradeLoader.getTradeById(convo.getId()) != null) {
-            p.sendMessage("§cA trade already exists with that id");
+            Texts.send(p, "create.id-taken");
             return false;
         }
         // Resolve after scheduling so a category reload cannot leave a trade on an obsolete object.
@@ -155,10 +157,10 @@ public class ChatListener implements Listener {
             CategoryLoader.categories.put(cat.getId(), cat);
         }
         if (cat.getId().equalsIgnoreCase("unknown")) {
-            p.sendMessage("§cWarning, no category found, default selected");
+            Texts.send(p, "create.default-category");
         }
         convo.setCategory(cat);
-        p.sendMessage("§aCategory set to: " + cat.getId());
+        Texts.send(p, "create.set-category", Arg.text("value", cat.getId()));
         TradeLoader.add(new Trade(convo));
         return true;
     }

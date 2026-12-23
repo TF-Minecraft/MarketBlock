@@ -8,11 +8,14 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import net.tfminecraft.marketblock.MarketBlock;
+import net.tfminecraft.marketblock.Texts;
 import net.tfminecraft.marketblock.database.TradeDatabase;
 import net.tfminecraft.marketblock.loader.TradeLoader;
 import net.tfminecraft.marketblock.manager.commands.ConversationManager;
 import net.tfminecraft.marketblock.manager.commands.MarketblockConversation;
 import net.tfminecraft.marketblock.trade.Trade;
+import net.tfminecraft.tlibs.feedback.Arg;
+import net.tfminecraft.tlibs.feedback.SharedText;
 
 public class CommandManager implements CommandExecutor {
 
@@ -26,12 +29,12 @@ public class CommandManager implements CommandExecutor {
 
         // plugin.yml also guards the command, but every subcommand here edits live trades.
         if (!sender.hasPermission(ADMIN_PERMISSION)) {
-            sender.sendMessage("§cYou do not have permission to use this command.");
+            Texts.send(sender, SharedText.NO_PERMISSION);
             return true;
         }
 
         if (args.length == 0) {
-            sender.sendMessage("§cUsage: /marketblock add OR /marketblock delete <id>");
+            Texts.send(sender, "command.usage");
             return true;
         }
 
@@ -45,7 +48,7 @@ public class CommandManager implements CommandExecutor {
         }
 
         if (!(sender instanceof Player)) {
-            sender.sendMessage("Only players can use this command.");
+            Texts.send(sender, SharedText.PLAYERS_ONLY);
             return true;
         }
 
@@ -54,51 +57,51 @@ public class CommandManager implements CommandExecutor {
         if (args[0].equalsIgnoreCase("add")) {
             ItemStack item = player.getInventory().getItemInMainHand();
             if (item == null || item.getType().isAir()) {
-                player.sendMessage("§cYou must hold an item in your hand to add a trade.");
+                Texts.send(player, "command.hold-item");
                 return true;
             }
 
             MarketblockConversation convo = new MarketblockConversation(player, item);
             ConversationManager.startConversation(player, convo);
-            player.sendMessage("§aPlease enter the trade ID in chat, or type §ecancel§a to stop:");
+            Texts.send(player, "create.ask-id");
             return true;
         }
 
         if (args[0].equalsIgnoreCase("delete")) {
             if (args.length < 2) {
-                player.sendMessage("§cPlease specify the trade ID to delete.");
+                Texts.send(player, "command.delete-id-needed");
                 return true;
             }
 
             String id = args[1];
             Trade trade = TradeLoader.getTradeById(id);
             if (trade == null) {
-                player.sendMessage("§cNo trade found with ID: " + id);
+                Texts.send(player, "command.unknown-id", Arg.text("id", id));
                 return true;
             }
             trade.getCategory().removeTrade(trade);
             TradeDatabase.deleteTrade(trade);
             TradeLoader.getTrades().remove(id);
 
-            player.sendMessage("§aTrade with ID '" + id + "' has been deleted.");
+            Texts.send(player, "command.deleted", Arg.text("id", id));
             return true;
         }
 
         if (args[0].equalsIgnoreCase("reset")) {
             if (args.length < 2) {
-                player.sendMessage("§cPlease specify the trade ID to delete.");
+                Texts.send(player, "command.reset-id-needed");
                 return true;
             }
 
             String id = args[1];
             Trade trade = TradeLoader.getTradeById(id);
             if (trade == null) {
-                player.sendMessage("§cNo trade found with ID: " + id);
+                Texts.send(player, "command.unknown-id", Arg.text("id", id));
                 return true;
             }
             trade.resetDemand();
 
-            player.sendMessage("§aTrade with ID '" + id + "' has been reset.");
+            Texts.send(player, "command.reset-done", Arg.text("id", id));
             return true;
         }
 
@@ -108,7 +111,7 @@ public class CommandManager implements CommandExecutor {
                 trade.resetDemand();
                 amount++;
             }
-            player.sendMessage("§aReset "+amount+" trades.");
+            Texts.send(player, "command.reset-all", Arg.text("count", amount));
             return true;
         }
 

@@ -16,9 +16,13 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import org.bukkit.ChatColor;
+import net.tfminecraft.marketblock.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import net.tfminecraft.marketblock.manager.commands.ConversationManager;
 import net.tfminecraft.marketblock.manager.commands.TabCompletion;
 
+@ExtendWith(Said.class)
 class CommandManagerTest {
     private final CommandManager commands = new CommandManager();
     private final Command command = new Command("marketblock") {
@@ -41,7 +45,7 @@ class CommandManagerTest {
         assertTrue(commands.onCommand(tester.player, command, "marketblock", new String[] { "add" }));
 
         assertNull(ConversationManager.getConversation(tester.player));
-        assertEquals("§cYou do not have permission to use this command.", tester.lastMessage());
+        assertEquals("You don't have permission to do that.", ChatColor.stripColor(tester.lastMessage()));
     }
 
     @Test
@@ -52,7 +56,7 @@ class CommandManagerTest {
 
             commands.onCommand(tester.player, command, "marketblock", new String[] { sub, "stone" });
 
-            assertEquals(List.of("§cYou do not have permission to use this command."), tester.messages, sub);
+            assertEquals(List.of("You don't have permission to do that."), tester.messages.stream().map(ChatColor::stripColor).toList(), sub);
         }
     }
 
@@ -62,7 +66,7 @@ class CommandManagerTest {
 
         commands.onCommand(tester.player, command, "marketblock", new String[] { "add" });
 
-        assertEquals("§cYou must hold an item in your hand to add a trade.", tester.lastMessage());
+        assertEquals("You must hold an item in your hand to add a trade.", Said.last(tester.player));
     }
 
     @Test

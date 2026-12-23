@@ -5,6 +5,9 @@ import static org.mockito.Mockito.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.tfminecraft.marketblock.Said;
+import net.tfminecraft.marketblock.Texts;
+import java.nio.file.Files;
 import net.tfminecraft.denareconomy.api.Denars;
 import net.tfminecraft.denareconomy.api.Result;
 import net.tfminecraft.marketblock.Cache;
@@ -84,12 +87,12 @@ class TradeManagerTest extends MarketTestSupport {
         assertEquals(60, Denars.balance(taxes));
         assertEquals(0, player.getInventory().getItem(0).getAmount());
         assertEquals(2, player.getInventory().getItem(1).getAmount());
-        assertEquals("§aSold 4 for 6d", player.nextMessage());
-        assertEquals("§7  Base: 8d", player.nextMessage());
-        assertEquals("§7  Fresh x2: 100%", player.nextMessage());
-        assertEquals("§7  Stale x2: 50%", player.nextMessage());
-        assertEquals("§7  Tax: 0.6d", player.nextMessage());
-        assertNull(player.nextMessage());
+        assertEquals("Sold 4 for 6d", Said.next(player));
+        assertEquals("■ Base: 8d", Said.next(player));
+        assertEquals("■ Fresh x2: 100%", Said.next(player));
+        assertEquals("■ Stale x2: 50%", Said.next(player));
+        assertEquals("■ Tax: 0.6d", Said.next(player));
+        assertNull(Said.next(player));
         var events = server.getPluginManager().getFiredEvents().filter(MarketSaleEvent.class::isInstance).map(MarketSaleEvent.class::cast).toList();
         assertEquals(1, events.size());
         var event = events.getFirst();
@@ -98,6 +101,31 @@ class TradeManagerTest extends MarketTestSupport {
         assertEquals(6, event.getPrice());
         assertEquals(4, event.getAmount());
         assertSame(MarketSaleEvent.getHandlerList(), event.getHandlers());
+    }
+
+    @Test
+    void anEmptyOrFailingReceiptStillLowersDemandAndPublishesTheSale() throws Exception {
+        for (boolean failing : new boolean[] {false, true}) {
+            var trade = new Trade("sale", category, 10, 20, 1e9, "v.carrot", 8, 2, 0);
+            TradeLoader.getTrades().put("sale", trade);
+            var holder = openTrade();
+            player.getInventory().setItem(0, new ItemStack(Material.CARROT, 5));
+            server.getPluginManager().clearEvents();
+            Files.writeString(directory.resolve("messages.yml"), "receipt: {sold: '', base: ' ', step: '', tax: ''}");
+            Texts.load(plugin);
+            try (var numbers = failing ? mockStatic(Texts.class, CALLS_REAL_METHODS) : null) {
+                if (failing) numbers.when(() -> Texts.number(anyString(), anyDouble())).thenReturn(null);
+                manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
+            } finally {
+                Files.writeString(directory.resolve("messages.yml"), "");
+                Texts.reload();
+            }
+            assertEquals(List.of(), Said.to(player));
+            assertEquals(9, trade.getDemand());
+            assertEquals(3, player.getInventory().getItem(0).getAmount());
+            server.getPluginManager().assertEventFired(MarketSaleEvent.class);
+        }
+        assertEquals(1600, Denars.balance(Denars.pouch(seller)));
     }
 
     @Test
@@ -125,13 +153,13 @@ class TradeManagerTest extends MarketTestSupport {
                     });
             manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
         }
-        assertEquals("§cThis sale needs staff review before you sell again.", player.nextMessage());
+        assertEquals("This sale needs staff review before you sell again.", Said.next(player));
         var intent = directory.resolve("pending-sales/" + player.getUniqueId() + ".properties");
         String saved = java.nio.file.Files.readString(intent);
         assertTrue(saved.contains("character=" + seller.characterId()));
         manager = new TradeManager();
         manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
-        assertEquals("§cThis sale needs staff review before you sell again.", player.nextMessage());
+        assertEquals("This sale needs staff review before you sell again.", Said.next(player));
         assertEquals(saved, java.nio.file.Files.readString(intent));
         assertEquals(800, Denars.balance(Denars.pouch(seller)));
         assertEquals(5, player.getInventory().getItem(0).getAmount());
@@ -148,12 +176,12 @@ class TradeManagerTest extends MarketTestSupport {
                 trade.setDemand(1.234);
                 player.getInventory().setItem(0, new ItemStack(Material.CARROT, 2));
                 manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
-                assertEquals("§aSold 2 for 0.99d", player.nextMessage());
+                assertEquals("Sold 2 for 0.99d", Said.next(player));
                 if (step.equals("custom")) {
-                    assertEquals("§7  Base: 0.99d", player.nextMessage());
-                    assertEquals("§7  Custom x2: 100%", player.nextMessage());
+                    assertEquals("■ Base: 0.99d", Said.next(player));
+                    assertEquals("■ Custom x2: 100%", Said.next(player));
                 }
-                assertNull(player.nextMessage());
+                assertNull(Said.next(player));
             }
         }
         assertEquals(198, Denars.balance(Denars.pouch(seller)));
@@ -165,8 +193,8 @@ class TradeManagerTest extends MarketTestSupport {
         money.stop(player);
         player.getInventory().setItem(0, new ItemStack(Material.CARROT, 3));
         manager.tradeClick(player, openTrade(), tagged("trade_id", "sale"), null);
-        assertEquals("§cChoose a character before you sell.", player.nextMessage());
-        assertNull(player.nextMessage());
+        assertEquals("Choose a character before you sell.", Said.next(player));
+        assertNull(Said.next(player));
         assertEquals(3, player.getInventory().getItem(0).getAmount());
         assertEquals(0, Denars.balance(Denars.pouch(seller)));
         server.getPluginManager().assertEventNotFired(MarketSaleEvent.class);
@@ -180,12 +208,12 @@ class TradeManagerTest extends MarketTestSupport {
         assertEquals(Result.APPLIED, Denars.transfer("fund", "staff:test", Denars.MINT, pouch, Long.MAX_VALUE - 1));
         player.getInventory().setItem(0, new ItemStack(Material.CARROT, 3));
         manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
-        assertEquals("§cThe market could not pay you, so it kept nothing.", player.nextMessage());
+        assertEquals("The market could not pay you, so it kept nothing.", Said.next(player));
         assertEquals(Long.MAX_VALUE - 1, Denars.balance(pouch));
         TestMoney.close();
         manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
-        assertEquals("§cThe market could not pay you, so it kept nothing.", player.nextMessage());
-        assertNull(player.nextMessage());
+        assertEquals("The market could not pay you, so it kept nothing.", Said.next(player));
+        assertNull(Said.next(player));
         assertEquals(3, player.getInventory().getItem(0).getAmount());
         server.getPluginManager().assertEventNotFired(MarketSaleEvent.class);
     }
@@ -198,7 +226,7 @@ class TradeManagerTest extends MarketTestSupport {
             inventory.when(() -> InventoryUtils.hasEnough(player, "v.carrot", 2)).thenReturn(true);
             inventory.when(() -> InventoryUtils.planTake(player, "v.carrot", 2)).thenReturn(new SaleTake());
             manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
-            assertEquals("§cThe market could not take the items for this trade.", player.nextMessage());
+            assertEquals("The market could not take the items for this trade.", Said.next(player));
             assertEquals(0, Denars.balance(Denars.pouch(seller)));
             server.getPluginManager().assertEventNotFired(MarketSaleEvent.class);
         }
@@ -218,10 +246,10 @@ class TradeManagerTest extends MarketTestSupport {
             inventory.when(() -> InventoryUtils.planTake(player, "v.carrot", 2)).thenReturn(take);
             manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
             assertEquals(800, Denars.balance(Denars.pouch(seller)));
-            assertEquals("§aSold 2 for 8d", player.nextMessage());
-            assertEquals("§7  Base: 8d", player.nextMessage());
-            assertEquals("§7  Fresh x2: 100%", player.nextMessage());
-            assertNull(player.nextMessage());
+            assertEquals("Sold 2 for 8d", Said.next(player));
+            assertEquals("■ Base: 8d", Said.next(player));
+            assertEquals("■ Fresh x2: 100%", Said.next(player));
+            assertNull(Said.next(player));
         }
     }
 
@@ -231,15 +259,15 @@ class TradeManagerTest extends MarketTestSupport {
         var holder = openTrade();
         manager.tradeClick(player, holder, new ItemStack(Material.STONE), null);
         manager.tradeClick(player, holder, tagged("trade_id", "missing"), null);
-        assertEquals("§cThe market no longer buys this.", player.nextMessage());
+        assertEquals("The market no longer buys this.", Said.next(player));
         manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
-        assertEquals("§cYou don't have enough items for this trade.", player.nextMessage());
+        assertEquals("You don't have enough items for this trade.", Said.next(player));
         for (double amount : new double[] {0, -1, 0.5, Double.NaN, Double.POSITIVE_INFINITY}) {
             trade("sale", amount);
             player.getInventory().setItem(0, new ItemStack(Material.CARROT, 3));
             manager.tradeClick(player, holder, tagged("trade_id", "sale"), null);
             assertEquals(3, player.getInventory().getItem(0).getAmount());
-            assertEquals("§cYou don't have enough items for this trade.", player.nextMessage());
+            assertEquals("You don't have enough items for this trade.", Said.next(player));
         }
         assertEquals(0, Denars.balance(Denars.pouch(seller)));
     }

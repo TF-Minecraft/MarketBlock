@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.util.List;
+import net.tfminecraft.marketblock.Said;
+import org.bukkit.ChatColor;
 import net.tfminecraft.marketblock.MarketBlock;
 import net.tfminecraft.marketblock.MarketTestSupport;
 import net.tfminecraft.marketblock.database.TradeDatabase;
@@ -31,9 +33,9 @@ class MarketCommandsTest extends MarketTestSupport {
         when(command.getName()).thenReturn("marketblock");
         when(console.hasPermission(CommandManager.ADMIN_PERMISSION)).thenReturn(true);
         assertTrue(manager.onCommand(console, command, "", new String[0]));
-        verify(console).sendMessage(startsWith("§cUsage:"));
+        assertEquals("Usage: /marketblock <add|delete|reset|resetall|reload>", Said.next(console));
         assertTrue(manager.onCommand(console, command, "", new String[] {"add"}));
-        verify(console).sendMessage("Only players can use this command.");
+        verify(console).sendMessage(argThat((String text) -> "Only players can use this command.".equals(ChatColor.stripColor(text))));
         var player = server.addPlayer();
         player.setOp(true);
         try (var plugins = mockStatic(JavaPlugin.class)) {
@@ -45,13 +47,13 @@ class MarketCommandsTest extends MarketTestSupport {
         }
         assertFalse(manager.onCommand(player, command, "", new String[] {"unknown"}));
         assertTrue(manager.onCommand(player, command, "", new String[] {"add"}));
-        assertTrue(player.nextMessage().contains("hold an item"));
+        assertTrue(Said.next(player).contains("hold an item"));
         player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 4));
         assertTrue(manager.onCommand(player, command, "", new String[] {"add"}));
         var conversation = ConversationManager.getConversation(player);
         assertNotNull(conversation);
         assertEquals(4, conversation.getItem().getAmount());
-        assertTrue(player.nextMessage().contains("trade ID"));
+        assertTrue(Said.next(player).contains("trade ID"));
         ConversationManager.endConversation(player);
     }
 
@@ -67,23 +69,23 @@ class MarketCommandsTest extends MarketTestSupport {
         TradeLoader.getTrades().put("oak", trade);
         for (String sub : List.of("reset", "delete")) {
             assertTrue(manager.onCommand(player, command, "", new String[] {sub}));
-            assertTrue(player.nextMessage().contains("specify the trade ID"));
+            assertTrue(Said.next(player).contains("specify the trade ID"));
             assertTrue(manager.onCommand(player, command, "", new String[] {sub, "missing"}));
-            assertTrue(player.nextMessage().contains("No trade found"));
+            assertTrue(Said.next(player).contains("No trade found"));
         }
         assertTrue(manager.onCommand(player, command, "", new String[] {"reset", "oak"}));
         assertEquals(10, trade.getDemand());
-        assertTrue(player.nextMessage().contains("has been reset"));
+        assertTrue(Said.next(player).contains("has been reset"));
         trade.setDemand(1);
         assertTrue(manager.onCommand(player, command, "", new String[] {"resetall"}));
         assertEquals(10, trade.getDemand());
-        assertEquals("§aReset 1 trades.", player.nextMessage());
+        assertEquals("Reset 1 trades.", Said.next(player));
         try (var database = mockStatic(TradeDatabase.class)) {
             assertTrue(manager.onCommand(player, command, "", new String[] {"delete", "oak"}));
             database.verify(() -> TradeDatabase.deleteTrade(trade));
             assertNull(TradeLoader.getTradeById("oak"));
             assertTrue(category.getTrades().isEmpty());
-            assertTrue(player.nextMessage().contains("has been deleted"));
+            assertTrue(Said.next(player).contains("has been deleted"));
         }
     }
 

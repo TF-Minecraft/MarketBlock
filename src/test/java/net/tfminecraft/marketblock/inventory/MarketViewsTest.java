@@ -4,9 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.util.ArrayList;
+import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import net.tfminecraft.marketblock.Cache;
 import net.tfminecraft.marketblock.MarketTestSupport;
+import net.tfminecraft.marketblock.Said;
+import net.tfminecraft.marketblock.Texts;
 import net.tfminecraft.marketblock.inventory.holder.MBGUI;
 import net.tfminecraft.marketblock.inventory.holder.MBHolder;
 import net.tfminecraft.marketblock.loader.CategoryLoader;
@@ -36,14 +40,15 @@ class MarketViewsTest extends MarketTestSupport {
         new InventoryManager().categoryView(null, player);
         var inventory = player.getOpenInventory().getTopInventory();
         assertEquals(54, inventory.getSize());
-        assertEquals("§7Market Categories", player.getOpenInventory().getTitle());
+        assertEquals("§x§6§b§4§a§1§2Market Categories", player.getOpenInventory().getTitle());
         var holder = (MBHolder) inventory.getHolder();
         assertEquals(MBGUI.CATEGORY, holder.getType());
         assertEquals("none", holder.getId());
         assertNull(holder.getInventory());
         assertEquals("unknown", inventory.getItem(0).getItemMeta().getPersistentDataContainer()
             .get(new NamespacedKey(plugin, "category_id"), PersistentDataType.STRING));
-        assertTrue(inventory.getItem(0).getItemMeta().getLore().getFirst().contains("0"));
+        assertEquals("Category: Unknown Category", Said.name(inventory.getItem(0)));
+        assertEquals(List.of("0 Trades", "Click to view"), Said.lore(inventory.getItem(0)));
         assertEquals(Material.GRAY_STAINED_GLASS_PANE, inventory.getItem(53).getType());
         CategoryLoader.categories.clear();
         new InventoryManager().categoryView(inventory, player);
@@ -66,15 +71,73 @@ class MarketViewsTest extends MarketTestSupport {
         var key = new NamespacedKey(plugin, "trade_id");
         assertEquals("early", inventory.getItem(0).getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING));
         assertEquals("late", inventory.getItem(1).getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING));
-        assertTrue(inventory.getItem(0).getItemMeta().getDisplayName().contains("Bread"));
-        assertTrue(inventory.getItem(0).getItemMeta().getLore().stream().anyMatch(line -> line.contains("Stale")));
+        assertEquals("Unknown Category Trades", Said.plain(player.getOpenInventory().title()));
+        assertEquals("Bread x8", Said.name(inventory.getItem(0)));
+        assertEquals(List.of("Demand: [" + "|".repeat(20) + "]", "Price: 3d", "Fresh 100% · Stale 100% · Rotten 100%",
+                " ", "Click to trade"), Said.lore(inventory.getItem(0)));
+        assertEquals("Stone x16", Said.name(inventory.getItem(1)));
+        assertEquals(List.of("Demand: [" + "|".repeat(20) + "]", "Price: 2d", " ", "Click to trade"),
+                Said.lore(inventory.getItem(1)));
         assertEquals(Material.BARRIER, inventory.getItem(53).getType());
-        assertEquals("§cBack", inventory.getItem(53).getItemMeta().getDisplayName());
+        assertEquals("Back", Said.name(inventory.getItem(53)));
         category.removeTrade(late);
         category.removeTrade(early);
         new InventoryManager().tradeView(inventory, player, category);
         assertEquals(Material.GRAY_STAINED_GLASS_PANE, inventory.getItem(0).getType(), "Removed trades must disappear from open menus");
         assertEquals(Material.BARRIER, inventory.getItem(53).getType());
+    }
+
+    @Test
+    void namesKeepTheColourOfTheirCategoryAndTheBarItsOwn() {
+        var player = server.addPlayer();
+        var config = new org.bukkit.configuration.file.YamlConfiguration();
+        config.set("name", "#123456Ores");
+        var category = new Category("ores", config);
+        CategoryLoader.categories.put("ores", category);
+        new Trade("iron", category, 10, 20, 1, "v.stone", 2.5, 16, 0);
+        new InventoryManager().tradeView(null, player, category);
+        assertTrue(Said.coloured(player.getOpenInventory().title()).startsWith("§x§1§2§3§4§5§6Ores"));
+        var meta = player.getOpenInventory().getTopInventory().getItem(0).getItemMeta();
+        assertTrue(Said.coloured(meta.displayName()).startsWith("§x§1§2§3§4§5§6Stone"));
+        assertTrue(Said.coloured(meta.lore().getFirst()).contains("§x§5§5§8§0§0§0" + "|".repeat(10) + "§x§1§c§2§a§0§0" + "|".repeat(10)));
+        assertEquals("Price: 2.5d", Said.plain(meta.lore().get(1)));
+        assertTrue(meta.lore().stream().allMatch(line -> line.style().decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC)
+                != net.kyori.adventure.text.format.TextDecoration.State.TRUE));
+        new InventoryManager().categoryView(null, player);
+        assertTrue(Said.coloured(player.getOpenInventory().getTopInventory().getItem(0).getItemMeta().displayName()).endsWith("§x§1§2§3§4§5§6Ores"));
+    }
+
+    @Test
+    void textsOfATradeAreReusedUntilAValueChangesOrTenSecondsPass() throws Exception {
+        var player = server.addPlayer();
+        var category = new Category();
+        var trade = new Trade("sale", category, 10, 20, 1, "v.stone", 2, 16, 0);
+        var view = new TradeView();
+        var now = new AtomicLong();
+        view.clock = now::get;
+        view.tradeView(null, player, category);
+        var inventory = player.getOpenInventory().getTopInventory();
+        Files.writeString(directory.resolve("messages.yml"), "trade: {name: '{item}', lore: '{price}', click: ' '}");
+        Texts.load(plugin);
+        try {
+            view.tradeView(inventory, player, category);
+            assertEquals("Stone x16", Said.name(inventory.getItem(0)));
+            trade.setDemand(20);
+            view.tradeView(inventory, player, category);
+            assertEquals("Stone", Said.name(inventory.getItem(0)));
+            assertEquals(List.of("4", " "), Said.lore(inventory.getItem(0)));
+            Files.writeString(directory.resolve("messages.yml"), "");
+            Texts.reload();
+            now.addAndGet(9_000_000_000L);
+            view.tradeView(inventory, player, category);
+            assertEquals("Stone", Said.name(inventory.getItem(0)));
+            now.addAndGet(1_000_000_000L);
+            view.tradeView(inventory, player, category);
+            assertEquals("Stone x16", Said.name(inventory.getItem(0)));
+        } finally {
+            Files.writeString(directory.resolve("messages.yml"), "");
+            Texts.reload();
+        }
     }
 
     @Test

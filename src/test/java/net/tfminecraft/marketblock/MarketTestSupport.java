@@ -4,6 +4,7 @@ import static org.mockito.Mockito.*;
 
 import java.nio.file.Path;
 import java.util.logging.Logger;
+import org.junit.jupiter.api.extension.ExtendWith;
 import net.tfminecraft.marketblock.loader.CategoryLoader;
 import net.tfminecraft.marketblock.loader.TradeLoader;
 import net.tfminecraft.tlibs.TLibs;
@@ -18,6 +19,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockito.MockedStatic;
 
 /** Real Bukkit inventory/YAML behavior, with only the external TLibs boundary mocked. */
+@ExtendWith(Said.class)
 public abstract class MarketTestSupport {
     @TempDir protected Path directory;
     protected ServerMock server;
@@ -40,6 +42,7 @@ public abstract class MarketTestSupport {
         when(plugin.isEnabled()).thenReturn(true);
         logger = mock(Logger.class);
         when(plugin.getLogger()).thenReturn(logger);
+        when(plugin.getResource(anyString())).thenAnswer(call -> MarketBlock.class.getResourceAsStream("/" + call.getArgument(0)));
         MarketBlock.plugin = plugin;
         var api = mock(ItemAPI.class);
         creator = mock(ItemCreator.class);
