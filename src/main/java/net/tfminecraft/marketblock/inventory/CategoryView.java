@@ -12,9 +12,11 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.tlibs.feedback.Arg;
 import net.tfminecraft.marketblock.Cache;
 import net.tfminecraft.marketblock.MarketBlock;
+import net.tfminecraft.marketblock.Texts;
 import net.tfminecraft.marketblock.inventory.holder.MBGUI;
 import net.tfminecraft.marketblock.inventory.holder.MBHolder;
 import net.tfminecraft.marketblock.loader.CategoryLoader;
@@ -26,7 +28,7 @@ public class CategoryView {
     public void categoryView(Inventory inv, Player p) {
         boolean open = false;
         if(inv == null) {
-            inv = MarketBlock.plugin.getServer().createInventory(new MBHolder(MBGUI.CATEGORY, "none"), 54, "§7Market Categories");
+            inv = MarketBlock.plugin.getServer().createInventory(new MBHolder(MBGUI.CATEGORY, "none"), 54, Texts.title("category.title"));
             open = true;
         }
         inv.clear();
@@ -50,16 +52,13 @@ public class CategoryView {
 		if(open) p.openInventory(inv);
 	}
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     public ItemStack createCategoryItem(Category cat) {
         ItemStack i = cat.getItem();
         ItemMeta m = i.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#e6ca40§lCategory§e: "+cat.getName()));
-        List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#50d990"+cat.getTrades().size()+" #b8906eTrades"));
-        lore.add(StringFormatter.formatHex("#c9c14fClick to View"));
-        m.setLore(lore);
+        m.displayName(Texts.item("category.name", Texts.coloured("category", cat.getName())));
+        List<Component> lore = new ArrayList<>(Texts.lore("category.lore", Arg.text("count", cat.getTrades().size())));
+        lore.addAll(Texts.click("category.click"));
+        m.lore(lore);
         NamespacedKey key = new NamespacedKey(MarketBlock.plugin, "category_id");
 		m.getPersistentDataContainer().set(key, PersistentDataType.STRING, cat.getId());
         i.setItemMeta(m);

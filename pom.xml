@@ -15,7 +15,7 @@
         <argLine></argLine>
         <cooking.version>0.2.1</cooking.version>
         <denareconomy.version>0.3.0</denareconomy.version>
-        <tlibs.version>2.4.0</tlibs.version>
+        <tlibs.version>2.9.1</tlibs.version>
     </properties>
 
     <dependencyManagement>

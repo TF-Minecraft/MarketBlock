@@ -23,6 +23,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import net.tfminecraft.marketblock.Cache;
 import net.tfminecraft.marketblock.MarketBlock;
+import net.tfminecraft.marketblock.Texts;
 import net.tfminecraft.denareconomy.api.Denars;
 import net.tfminecraft.denareconomy.api.Result;
 import net.tfminecraft.marketblock.events.MarketSaleEvent;
@@ -38,6 +39,7 @@ import net.tfminecraft.marketblock.util.InventoryUtils;
 import net.tfminecraft.marketblock.util.PriceCalculator;
 import net.tfminecraft.marketblock.util.SaleTake;
 import net.tfminecraft.tlibs.character.CharacterRef;
+import net.tfminecraft.tlibs.feedback.Arg;
 
 public class TradeManager implements Listener {
     InventoryManager inv = new InventoryManager();
@@ -145,7 +147,7 @@ public class TradeManager implements Listener {
 
         Trade trade = TradeLoader.getTradeById(id);
         if (trade == null) {
-            p.sendMessage("§cThe market no longer buys this.");
+            Texts.send(p, "sale.gone");
             return;
         }
 
@@ -153,17 +155,17 @@ public class TradeManager implements Listener {
         double requiredAmount = trade.getAmount();
 
         if (!InventoryUtils.hasEnough(p, tradePath, requiredAmount)) {
-            p.sendMessage("§cYou don't have enough items for this trade.");
+            Texts.send(p, "sale.not-enough");
             return;
         }
         Optional<CharacterRef> seller = Denars.active(p);
         if (seller.isEmpty()) {
-            p.sendMessage("§cChoose a character before you sell.");
+            Texts.send(p, "sale.no-character");
             return;
         }
         SaleTake take = InventoryUtils.planTake(p, tradePath, requiredAmount);
         if (take.total() != requiredAmount) {
-            p.sendMessage("§cThe market could not take the items for this trade.");
+            Texts.send(p, "sale.not-taken");
             return;
         }
         double base = PriceCalculator.calculatePrice(trade);
@@ -173,18 +175,18 @@ public class TradeManager implements Listener {
         try {
             if (new MarketSale(MarketBlock.plugin.getDataFolder().toPath().resolve("pending-sales"),
                     seller.get(), take, cents).settle() != Result.APPLIED) {
-                p.sendMessage("§cThe market could not pay you, so it kept nothing.");
+                Texts.send(p, "sale.not-paid");
                 return;
             }
         } catch (Exception failure) {
             MarketBlock.plugin.getLogger().warning("Sale needs review for " + p.getUniqueId() + ": " + failure);
-            p.sendMessage("§cThis sale needs staff review before you sell again.");
+            Texts.send(p, "sale.review");
             return;
         }
         p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
         sendSaleBreakdown(p, take, (int) requiredAmount, base, price);
         if (tax > 0) {
-            p.sendMessage("§7  Tax: " + formatMoney(tax / 100.0) + "d");
+            Texts.send(p, "receipt.tax", Texts.number("tax", tax / 100.0));
         }
         trade.sell();
         Bukkit.getPluginManager().callEvent(new MarketSaleEvent(p, trade, price, requiredAmount));
@@ -203,32 +205,29 @@ public class TradeManager implements Listener {
     }
 
     private static void sendSaleBreakdown(Player p, SaleTake take, int amount, double base, double price) {
-        p.sendMessage("§aSold " + amount + " for " + formatMoney(price) + "d");
+        Texts.send(p, "receipt.sold", Arg.text("amount", amount), Texts.number("price", price));
         if (take.allFresh()) {
             return;
         }
-        p.sendMessage("§7  Base: " + formatMoney(base) + "d");
+        Texts.send(p, "receipt.base", Texts.number("price", base));
         for (String step : Cache.freshnessPrice.keySet()) {
             Integer n = take.getCounts().get(step);
             if (n == null || n <= 0) {
                 continue;
             }
-            p.sendMessage("§7  " + capitalize(step) + " x" + n + ": " + Cache.freshnessPercent(step) + "%");
+            sendStep(p, step, n);
         }
         for (var entry : take.getCounts().entrySet()) {
             if (Cache.freshnessPrice.containsKey(entry.getKey()) || entry.getValue() <= 0) {
                 continue;
             }
-            p.sendMessage("§7  " + capitalize(entry.getKey()) + " x" + entry.getValue() + ": "
-                    + Cache.freshnessPercent(entry.getKey()) + "%");
+            sendStep(p, entry.getKey(), entry.getValue());
         }
     }
 
-    private static String formatMoney(double value) {
-        if (value == Math.rint(value)) {
-            return String.valueOf((long) value);
-        }
-        return String.valueOf(value);
+    private static void sendStep(Player p, String step, int count) {
+        Texts.send(p, "receipt.step", Arg.text("step", capitalize(step)), Arg.text("count", count),
+                Arg.text("percent", Cache.freshnessPercent(step)));
     }
 
     private static String capitalize(String step) {

@@ -46,8 +46,8 @@ public class Category {
 
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
     @SuppressWarnings("deprecation")
-    public String getTradesTitle() {
-        return StringFormatter.formatHex(colorHex + ChatColor.stripColor(name) + " Trades");
+    public String getPlainName() {
+        return ChatColor.stripColor(name);
     }
 
     private static String leadingHex(String raw) {

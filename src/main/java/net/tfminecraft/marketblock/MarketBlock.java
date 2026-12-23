@@ -1,6 +1,7 @@
 package net.tfminecraft.marketblock;
 
 import java.io.File;
+import java.util.List;
 
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -13,6 +14,7 @@ import net.tfminecraft.marketblock.manager.CommandManager;
 import net.tfminecraft.marketblock.manager.TradeManager;
 import net.tfminecraft.marketblock.manager.commands.ChatListener;
 import net.tfminecraft.marketblock.manager.commands.TabCompletion;
+import net.tfminecraft.tlibs.feedback.Arg;
 
 public class MarketBlock extends JavaPlugin{
     public static MarketBlock plugin;
@@ -25,10 +27,12 @@ public class MarketBlock extends JavaPlugin{
 	private final ChatListener chatListener = new ChatListener();
 
 	private final CommandManager commandManager = new CommandManager();
+	private boolean tradesLoaded;
 
     @Override
 	public void onEnable() {
 		plugin = this;
+		Texts.load(this);
 		createFolders();
 		createConfigs();
 		loadConfigs();
@@ -38,7 +42,8 @@ public class MarketBlock extends JavaPlugin{
 	
 	@Override
 	public void onDisable() {
-		TradeDatabase.saveDemand();
+		// A start that failed before the trades were read has no demand to save and would empty demand.yml.
+		if (tradesLoaded) TradeDatabase.saveDemand();
 	}
 	
 	public void registerListeners() {
@@ -53,6 +58,7 @@ public class MarketBlock extends JavaPlugin{
 		configLoader.load(new File(getDataFolder(), "config.yml"));
 		categoryLoader.load(new File(getDataFolder(), "categories.yml"));
     	tradeLoader.loadTrades();
+		tradesLoaded = true;
 	}
 	public void startManagers() {
 		tradeManager.start();
@@ -79,12 +85,17 @@ public class MarketBlock extends JavaPlugin{
 	}
 
 	public void reload(Player p) {
-		p.sendMessage("§a[MarketBlock] §eReloading...");
+		Texts.send(p, "command.reload-started");
 		reload();
-		p.sendMessage("§a[MarketBlock] §eReloaded!");
+		Texts.send(p, "command.reload-done");
+		List<String> problems = Texts.problems();
+		if (problems.isEmpty()) return;
+		Texts.send(p, "command.problems", Arg.text("count", problems.size()));
+		for (String problem : problems) Texts.send(p, "command.problem", Arg.text("problem", problem));
 	}
 
 	public void reload() {
+		Texts.reload();
 		loadConfigs();
 		tradeManager.rescheduleDemandCycle();
 	}

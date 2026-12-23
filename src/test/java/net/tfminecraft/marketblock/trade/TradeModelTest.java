@@ -65,7 +65,7 @@ class TradeModelTest {
         assertEquals("ores", category.getId());
         assertEquals("#123456", category.getColorHex());
         assertEquals("§x§1§2§3§4§5§6Ores", category.getName());
-        assertEquals("§x§1§2§3§4§5§6Ores Trades", category.getTradesTitle());
+        assertEquals("Ores", category.getPlainName());
         assertEquals("v.iron_ingot", category.getItemString());
         assertSame(icon, category.getItem());
         assertTrue(category.getTrades().isEmpty());
@@ -79,7 +79,7 @@ class TradeModelTest {
         assertEquals("v.gray_dye", configuredDefault.getItemString());
         assertEquals("unknown", unknown.getId());
         assertEquals("§fUnknown Category", unknown.getName());
-        assertEquals("Unknown Category Trades", ChatColor.stripColor(unknown.getTradesTitle()));
+        assertEquals("Unknown Category", unknown.getPlainName());
         assertEquals("#ffffff", unknown.getColorHex());
         assertEquals("v.gray_dye", unknown.getItemString());
 

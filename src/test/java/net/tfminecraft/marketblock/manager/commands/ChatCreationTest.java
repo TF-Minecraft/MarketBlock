@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import net.tfminecraft.marketblock.Said;
 import net.tfminecraft.marketblock.MarketTestSupport;
 import net.tfminecraft.marketblock.loader.CategoryLoader;
 import net.tfminecraft.marketblock.loader.TradeLoader;
@@ -62,7 +63,7 @@ class ChatCreationTest extends MarketTestSupport {
         start(new ItemStack(Material.OAK_LOG, 12));
         assertTrue(chat("  CaNcEl  ").isCancelled());
         assertNull(ConversationManager.getConversation(player));
-        assertEquals(List.of("§eTrade creation cancelled."), messages());
+        assertEquals(List.of("Trade creation cancelled."), messages());
         server.getScheduler().performOneTick();
         assertTrue(TradeLoader.getTrades().isEmpty());
         assertFalse(Files.exists(directory.resolve("trades.yml")));
@@ -93,7 +94,7 @@ class ChatCreationTest extends MarketTestSupport {
         assertEquals(0, conversation.getStep());
         assertNull(conversation.getId());
         assertSame(existing, TradeLoader.getTradeById("oak"));
-        assertEquals(List.of("§cThat id is already taken"), messages());
+        assertEquals(List.of("That ID is already taken."), messages());
     }
 
     @Test
@@ -128,7 +129,7 @@ class ChatCreationTest extends MarketTestSupport {
         chat("2.75");
         assertEquals(5, conversation.getStep());
         assertEquals(2.75, conversation.getRestingPrice());
-        assertTrue(messages().contains("§cInvalid number. Please enter a valid group."));
+        assertTrue(messages().contains("Invalid number. Please enter a valid group."));
         assertFalse(Files.exists(directory.resolve("trades.yml")));
     }
 
@@ -161,7 +162,7 @@ class ChatCreationTest extends MarketTestSupport {
         assertEquals(4, saved.getInt("oak-log:bundle.group"));
         assertEquals(1.5, saved.getDouble("oak-log:bundle.price-change"));
         assertEquals(2.75, saved.getDouble("oak-log:bundle.resting-price"));
-        assertTrue(messages().contains("§aTrade successfully created!"));
+        assertTrue(messages().contains("Trade successfully created!"));
 
         TradeLoader.getTrades().clear();
         new TradeLoader().loadTrades();
@@ -178,7 +179,7 @@ class ChatCreationTest extends MarketTestSupport {
 
         assertSame(CategoryLoader.getDefaultCategory(), TradeLoader.getTradeById("oak").getCategory());
         assertEquals("unknown", saved().getString("oak.category"));
-        assertTrue(messages().contains("§cWarning, no category found, default selected"));
+        assertTrue(messages().contains("No such category, so the default one was used."));
     }
 
     @Test
@@ -223,7 +224,7 @@ class ChatCreationTest extends MarketTestSupport {
 
         assertSame(winner, TradeLoader.getTradeById("oak"));
         assertEquals(before, Files.readString(directory.resolve("trades.yml")));
-        assertTrue(messages().contains("§cA trade already exists with that id"));
+        assertTrue(messages().contains("That ID is already taken."));
     }
 
     @Test
@@ -237,7 +238,7 @@ class ChatCreationTest extends MarketTestSupport {
         assertTrue(TradeLoader.getTrades().isEmpty());
         assertTrue(wood.getTrades().isEmpty());
         assertFalse(Files.exists(directory.resolve("trades.yml")));
-        assertTrue(messages().contains("§cCould not parse the item you are holding"));
+        assertTrue(messages().contains("Could not parse the item you are holding."));
     }
 
     @Test
@@ -301,7 +302,7 @@ class ChatCreationTest extends MarketTestSupport {
     private List<String> messages() {
         List<String> messages = new ArrayList<>();
         String message;
-        while ((message = player.nextMessage()) != null) messages.add(message);
+        while ((message = Said.next(player)) != null) messages.add(message);
         return messages;
     }
 
